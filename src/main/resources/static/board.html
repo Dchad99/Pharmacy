@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Waiting room</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<main class="wide">
+  <div class="board">
+    <section class="card">
+      <h2>Being prepared</h2>
+      <div id="preparing" class="tickets"></div>
+    </section>
+    <section class="card ready">
+      <h2>Please come to the counter</h2>
+      <div id="ready" class="tickets"></div>
+    </section>
+  </div>
+  <p class="muted" style="text-align:center;margin-top:24px">Check in at the kiosk and follow your ticket on your phone.</p>
+</main>
+
+<script>
+  function fill(el, tickets, empty) {
+    el.innerHTML = '';
+    if (tickets.length === 0) { el.innerHTML = `<p class="muted">${empty}</p>`; return; }
+    tickets.forEach(t => { const s = document.createElement('span'); s.textContent = t; el.appendChild(s); });
+  }
+  function render(b) {
+    fill(document.getElementById('preparing'), b.preparing, 'Nothing in progress');
+    fill(document.getElementById('ready'), b.ready, '—');
+  }
+  async function refresh() { try { render(await (await fetch('/api/v1/board')).json()); } catch (e) {} }
+
+  const es = new EventSource('/api/v1/board/stream');
+  es.addEventListener('status', (e) => render(JSON.parse(e.data)));
+  refresh();
+  setInterval(refresh, 15000);
+</script>
+</body>
+</html>

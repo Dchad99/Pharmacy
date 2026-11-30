@@ -1,0 +1,12 @@
+{
+  "id": "33333333-3333-3333-3333-333333333333",
+  "ticket": "A-003",
+  "firstName": "Carl",
+  "step": 4,
+  "totalSteps": 4,
+  "state": "READY",
+  "title": "Ready for pickup!",
+  "message": "Please come to the counter and show ticket A-003.",
+  "aheadOfYou": null,
+  "items": ["Atorvastatin 20 mg × 1"]
+}

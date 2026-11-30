@@ -1,0 +1,17 @@
+# Only Anna moved; everybody else is untouched
+orders:
+  - ticket: "A-001"
+    status: "APPROVED"
+    previous_status: "AWAITING_PHARMACIST"
+  - ticket: "A-002"
+    status: "AWAITING_PACKAGING"
+    previous_status: "APPROVED"
+  - ticket: "A-003"
+    status: "READY_FOR_PICKUP"
+    previous_status: "AWAITING_PACKAGING"
+  - ticket: "A-004"
+    status: "COLLECTED"
+    previous_status: "READY_FOR_PICKUP"
+outbox:
+  - routing_key: "order.approved"
+    payload: '{"orderId":"11111111-1111-1111-1111-111111111111","status":"APPROVED"}'

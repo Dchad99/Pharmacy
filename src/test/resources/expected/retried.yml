@@ -1,0 +1,8 @@
+# Back to the status before the failure; the same routing key goes out again so packaging retries
+orders:
+  - ticket: "A-001"
+    status: "APPROVED"
+    previous_status: "NEEDS_ATTENTION"
+outbox:
+  - routing_key: "order.approved"
+    payload: '{"orderId":"11111111-1111-1111-1111-111111111111","status":"APPROVED"}'

@@ -1,0 +1,8 @@
+# The 3 reserved boxes of amoxicillin are back on the shelf
+medications:
+  - id: "amoxicillin"
+    available: 13
+  - id: "atorvastatin"
+    available: 1
+  - id: "ibuprofen"
+    available: 20

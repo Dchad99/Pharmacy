@@ -1,0 +1,15 @@
+# Asks for 5 x atorvastatin while only 1 is on the shelf
+orders:
+  - id: "11111111-1111-1111-1111-111111111111"
+    ticket: "A-001"
+    patient_name: "Anna Smith"
+    status: "RECEIVED"
+    created_at: "2026-01-15 09:00:00"
+    updated_at: "2026-01-15 09:00:00"
+order_items:
+  - order_id: "11111111-1111-1111-1111-111111111111"
+    medication_id: "atorvastatin"
+    quantity: 5
+  - order_id: "11111111-1111-1111-1111-111111111111"
+    medication_id: "ibuprofen"
+    quantity: 1

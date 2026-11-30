@@ -1,0 +1,13 @@
+medications:
+  - id: "amoxicillin"
+    name: "Amoxicillin 500 mg"
+    category: "Antibiotic"
+    available: 10
+  - id: "atorvastatin"
+    name: "Atorvastatin 20 mg"
+    category: "Cholesterol"
+    available: 1
+  - id: "ibuprofen"
+    name: "Ibuprofen 400 mg"
+    category: "Pain relief"
+    available: 20

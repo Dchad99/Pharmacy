@@ -1,0 +1,18 @@
+# Packaging failed all retries, the message went to the DLQ
+orders:
+  - id: "11111111-1111-1111-1111-111111111111"
+    ticket: "A-001"
+    patient_name: "Anna Smith"
+    status: "NEEDS_ATTENTION"
+    previous_status: "APPROVED"
+    note: "Processing failed in 'packaging' after retries"
+    created_at: "2026-01-15 09:00:00"
+    updated_at: "2026-01-15 09:00:00"
+order_items:
+  - order_id: "11111111-1111-1111-1111-111111111111"
+    medication_id: "amoxicillin"
+    quantity: 3
+stock_reservations:
+  - order_id: "11111111-1111-1111-1111-111111111111"
+    medication_id: "amoxicillin"
+    quantity: 3

@@ -1,0 +1,21 @@
+orders:
+  - ticket: "A-001"
+    status: "STOCK_RESERVED"
+    previous_status: "RECEIVED"
+medications:
+  - id: "amoxicillin"
+    available: 9
+  - id: "atorvastatin"
+    available: 1
+  - id: "ibuprofen"
+    available: 18
+stock_reservations:
+  - order_id: "11111111-1111-1111-1111-111111111111"
+    medication_id: "amoxicillin"
+    quantity: 1
+  - order_id: "11111111-1111-1111-1111-111111111111"
+    medication_id: "ibuprofen"
+    quantity: 2
+outbox:
+  - routing_key: "order.stock_reserved"
+    payload: '{"orderId":"11111111-1111-1111-1111-111111111111","status":"STOCK_RESERVED"}'

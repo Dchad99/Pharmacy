@@ -1,0 +1,45 @@
+spring:
+  application:
+    name: pharmacy
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/pharmacy}
+    username: ${DB_USER:pharmacy}
+    password: ${DB_PASSWORD:pharmacy}
+  rabbitmq:
+    host: ${RABBIT_HOST:localhost}
+    port: 5672
+    username: ${RABBIT_USER:guest}
+    password: ${RABBIT_PASSWORD:guest}
+    connection-timeout: 3s
+    # The outbox relay waits for broker confirms before marking events as published
+    publisher-confirm-type: simple
+    listener:
+      simple:
+        # AUTO = ack after the listener returns (i.e. after the DB transaction committed),
+        # nack on exception. Never auto-ack on delivery.
+        acknowledge-mode: auto
+        prefetch: 10
+        # After the retries below are exhausted the message is rejected and dead-lettered
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 1s
+          multiplier: 2
+  task:
+    scheduling:
+      pool:
+        size: 2
+
+pharmacy:
+  outbox:
+    relay-enabled: true
+    poll-interval-ms: 500
+  chaos:
+    packaging-failure-rate: ${CHAOS_PACKAGING_FAILURE_RATE:0}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

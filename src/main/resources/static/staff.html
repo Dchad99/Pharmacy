@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Staff work lists</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<main class="wide">
+  <h1>Staff work lists</h1>
+  <nav class="small"><a href="/">Check-in</a><a href="/board.html">Board</a><a href="http://localhost:15672" target="_blank">RabbitMQ UI</a></nav>
+  <p id="error" class="error"></p>
+
+  <div class="columns">
+    <section class="card"><h2>⚠️ Needs attention</h2><div id="NEEDS_ATTENTION"></div></section>
+    <section class="card"><h2>Pharmacist review</h2><div id="AWAITING_PHARMACIST"></div></section>
+    <section class="card"><h2>Packaging</h2><div id="AWAITING_PACKAGING"></div></section>
+    <section class="card"><h2>Ready for pickup</h2><div id="READY_FOR_PICKUP"></div></section>
+  </div>
+
+  <div class="columns">
+    <section class="card"><h2>In transit (automatic steps)</h2><div id="TRANSIT"></div></section>
+    <section class="card"><h2>Closed (last 30 min)</h2><div id="CLOSED"></div></section>
+    <section class="card"><h2>Inventory</h2><table id="inventory"></table></section>
+  </div>
+</main>
+
+<script>
+  const ACTIONS = {
+    NEEDS_ATTENTION: [['Retry', 'secondary', id => post(`/api/v1/staff/orders/${id}/retry`)],
+                      ['Reject', 'danger', id => reject(id)]],
+    AWAITING_PHARMACIST: [['Approve', '', id => post(`/api/v1/pharmacist/orders/${id}/approve`)],
+                          ['Reject', 'danger', id => reject(id)]],
+    AWAITING_PACKAGING: [['Packed', '', id => post(`/api/v1/packaging/orders/${id}/packed`)]],
+    READY_FOR_PICKUP: [['Handed over', '', id => post(`/api/v1/pharmacist/orders/${id}/handover`)]],
+  };
+  const TRANSIT = ['RECEIVED', 'STOCK_RESERVED', 'APPROVED'];
+  const CLOSED = ['COLLECTED', 'REJECTED', 'OUT_OF_STOCK'];
+
+  async function post(url, body) {
+    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+    document.getElementById('error').textContent = res.ok ? '' : ((await res.json().catch(() => ({}))).error || `Failed (${res.status})`);
+    refresh();
+  }
+  function reject(id) {
+    const reason = prompt('Reason (shown to staff only):');
+    if (reason !== null) post(`/api/v1/pharmacist/orders/${id}/reject`, { reason });
+  }
+
+  function card(o) {
+    const el = document.createElement('div');
+    el.className = 'order' + (o.status === 'NEEDS_ATTENTION' ? ' attention' : '');
+    const head = document.createElement('div'); head.className = 'head';
+    head.innerHTML = '<span></span><span class="muted small"></span>';
+    head.children[0].textContent = `${o.ticket} · ${o.patientName}`;
+    head.children[1].textContent = o.status;
+    el.appendChild(head);
+    const ul = document.createElement('ul');
+    o.items.forEach(i => { const li = document.createElement('li'); li.textContent = i; ul.appendChild(li); });
+    el.appendChild(ul);
+    if (o.note) { const p = document.createElement('p'); p.className = 'small muted'; p.style.margin = 0; p.textContent = o.note; el.appendChild(p); }
+    const actions = ACTIONS[o.status] || [];
+    if (actions.length) {
+      const bar = document.createElement('div'); bar.className = 'actions';
+      actions.forEach(([label, cls, fn]) => {
+        const b = document.createElement('button'); b.textContent = label; if (cls) b.className = cls;
+        b.onclick = () => { b.disabled = true; fn(o.id); };
+        bar.appendChild(b);
+      });
+      el.appendChild(bar);
+    }
+    return el;
+  }
+
+  async function refresh() {
+    try {
+      const [orders, stock] = await Promise.all([
+        fetch('/api/v1/staff/orders').then(r => r.json()),
+        fetch('/api/v1/inventory').then(r => r.json()),
+      ]);
+      const groups = { NEEDS_ATTENTION: [], AWAITING_PHARMACIST: [], AWAITING_PACKAGING: [], READY_FOR_PICKUP: [], TRANSIT: [], CLOSED: [] };
+      orders.forEach(o => {
+        const key = TRANSIT.includes(o.status) ? 'TRANSIT' : CLOSED.includes(o.status) ? 'CLOSED' : o.status;
+        (groups[key] || groups.TRANSIT).push(o);
+      });
+      Object.entries(groups).forEach(([key, list]) => {
+        const el = document.getElementById(key);
+        el.innerHTML = list.length ? '' : '<p class="muted small">Empty</p>';
+        list.forEach(o => el.appendChild(card(o)));
+      });
+
+      const table = document.getElementById('inventory');
+      table.innerHTML = '<tr><th>Medication</th><th>Available</th><th></th></tr>';
+      stock.forEach(m => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = '<td></td><td></td><td><button class="secondary" style="font-size:13px;padding:4px 10px">+20</button></td>';
+        tr.children[0].textContent = m.name;
+        tr.children[1].textContent = m.available;
+        tr.querySelector('button').onclick = () => post(`/api/v1/inventory/${m.id}/restock?quantity=20`);
+        table.appendChild(tr);
+      });
+      document.getElementById('error').textContent = '';
+    } catch (e) {
+      document.getElementById('error').textContent = 'Backend not reachable, retrying…';
+    }
+  }
+
+  refresh();
+  setInterval(refresh, 3000);
+</script>
+</body>
+</html>

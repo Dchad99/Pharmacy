@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Your prescription</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<main>
+  <div class="card">
+    <p class="ticket-label muted">Your ticket</p>
+    <p id="ticket" class="ticket">…</p>
+    <p id="greeting" class="muted" style="text-align:center;margin:0"></p>
+
+    <ol id="steps" class="steps">
+      <li>Received</li>
+      <li>Pharmacist check</li>
+      <li>Preparing</li>
+      <li>Ready</li>
+    </ol>
+
+    <div id="status" class="status" aria-live="polite">
+      <h2 id="title">Loading…</h2>
+      <p id="message"></p>
+    </div>
+
+    <p id="ahead" class="muted" style="text-align:center;margin-top:14px"></p>
+
+    <details style="margin-top:12px">
+      <summary class="muted">Your prescription</summary>
+      <ul id="items"></ul>
+    </details>
+  </div>
+
+  <p id="conn" class="conn"><span class="dot"></span><span id="conn-text">Connecting…</span></p>
+  <p class="muted small" style="text-align:center">Keep this page open, it updates by itself. You can bookmark it.</p>
+</main>
+
+<script>
+  const id = new URLSearchParams(location.search).get('id');
+  const $ = (x) => document.getElementById(x);
+  let lastState = null;
+
+  function render(v) {
+    $('ticket').textContent = v.ticket;
+    $('greeting').textContent = `Hi ${v.firstName}`;
+    $('title').textContent = v.title;
+    $('message').textContent = v.message;
+    $('status').className = 'status ' + v.state;
+    $('ahead').textContent = v.aheadOfYou == null ? ''
+      : v.aheadOfYou === 0 ? "You're next in line."
+      : `${v.aheadOfYou} ${v.aheadOfYou === 1 ? 'prescription' : 'prescriptions'} ahead of you.`;
+
+    const steps = $('steps');
+    steps.className = 'steps' + (v.state === 'DELAYED' ? ' delayed' : v.state === 'ACTION_NEEDED' ? ' action' : '');
+    [...steps.children].forEach((li, i) => {
+      const n = i + 1;
+      li.className = (v.state === 'DONE' || v.state === 'READY' ? n <= v.step : n < v.step) ? 'done'
+        : n === v.step ? 'current' : '';
+    });
+
+    $('items').innerHTML = '';
+    v.items.forEach(text => { const li = document.createElement('li'); li.textContent = text; $('items').appendChild(li); });
+
+    document.title = v.state === 'READY' ? `🔔 Ready! ${v.ticket}` : `${v.ticket} · ${v.title}`;
+    if (v.state === 'READY' && lastState && lastState !== 'READY' && navigator.vibrate) navigator.vibrate([300, 150, 300]);
+    lastState = v.state;
+  }
+
+  function setOnline(online) {
+    $('conn').className = 'conn' + (online ? '' : ' offline');
+    $('conn-text').textContent = online ? 'Live updates on' : 'Reconnecting… (your place in line is safe)';
+  }
+
+  // Fallback / source of truth: plain GET. Used on load and every 15s in case the live stream misses something.
+  async function refresh() {
+    try {
+      const res = await fetch(`/api/v1/orders/${id}`);
+      if (res.status === 404) { $('title').textContent = "We couldn't find this ticket"; $('message').textContent = 'Please ask at the counter.'; return; }
+      if (res.ok) render(await res.json());
+    } catch (e) { setOnline(false); }
+  }
+
+  // Live updates via Server-Sent Events. The browser reconnects automatically and the server
+  // always sends the current state first, so nothing is lost while offline.
+  function connect() {
+    const es = new EventSource(`/api/v1/orders/${id}/stream`);
+    es.addEventListener('status', (e) => { render(JSON.parse(e.data)); setOnline(true); });
+    es.onopen = () => setOnline(true);
+    es.onerror = () => setOnline(false);
+  }
+
+  if (!id) {
+    $('title').textContent = 'No ticket selected';
+    $('message').textContent = 'Please check in first.';
+  } else {
+    refresh();
+    connect();
+    setInterval(refresh, 15000);
+  }
+</script>
+</body>
+</html>

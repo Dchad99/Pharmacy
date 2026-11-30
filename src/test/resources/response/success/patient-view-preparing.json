@@ -1,0 +1,12 @@
+{
+  "id": "22222222-2222-2222-2222-222222222222",
+  "ticket": "A-002",
+  "firstName": "Bob",
+  "step": 3,
+  "totalSteps": 4,
+  "state": "IN_PROGRESS",
+  "title": "Preparing your medication",
+  "message": "Your medication is being picked and packed.",
+  "aheadOfYou": 1,
+  "items": ["Amoxicillin 500 mg × 1"]
+}

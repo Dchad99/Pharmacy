@@ -1,0 +1,12 @@
+# Ids are random on submit, so only business columns are compared (see ignoreCols in the test)
+orders:
+  - ticket: "A-001"
+    patient_name: "Anna Smith"
+    status: "RECEIVED"
+order_items:
+  - medication_id: "amoxicillin"
+    quantity: 1
+  - medication_id: "ibuprofen"
+    quantity: 2
+outbox:
+  - routing_key: "order.received"

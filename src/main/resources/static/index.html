@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pharmacy check-in</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<main>
+  <h1>Welcome 👋</h1>
+  <p class="muted">Enter your prescription and take a seat. You'll get a ticket and can follow it live on your phone.</p>
+
+  <form id="form" class="card">
+    <label for="name">Your name</label>
+    <input id="name" type="text" autocomplete="name" maxlength="100" required placeholder="e.g. Anna Smith">
+
+    <h2 style="margin-top:20px">Medication on your prescription</h2>
+    <div id="meds" class="muted">Loading…</div>
+
+    <p id="error" class="error" role="alert"></p>
+    <button id="submit" class="block" type="submit">Check in</button>
+  </form>
+
+  <p class="muted small" style="margin-top:24px">
+    Staff: <a href="/staff.html">work lists</a> · <a href="/board.html">waiting-room board</a>
+  </p>
+</main>
+
+<script>
+  const medsEl = document.getElementById('meds');
+  const errorEl = document.getElementById('error');
+
+  async function loadMedications() {
+    try {
+      const meds = await (await fetch('/api/v1/medications')).json();
+      medsEl.classList.remove('muted');
+      medsEl.innerHTML = '';
+      meds.forEach(m => {
+        const row = document.createElement('div');
+        row.className = 'med';
+        row.innerHTML = `
+          <input type="checkbox" id="m-${m.id}" data-id="${m.id}">
+          <label class="name" for="m-${m.id}" style="font-weight:400;margin:0">
+            ${m.name} <span class="muted small">· ${m.category}</span>
+            ${m.inStock ? '' : '<span class="badge">currently out of stock</span>'}
+          </label>
+          <input type="number" min="1" max="10" value="1" aria-label="Quantity of ${m.name}" data-qty="${m.id}">`;
+        medsEl.appendChild(row);
+      });
+    } catch (e) {
+      medsEl.textContent = 'Could not load medications. Please ask at the counter.';
+    }
+  }
+
+  document.getElementById('form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    errorEl.textContent = '';
+    const patientName = document.getElementById('name').value.trim();
+    const items = [...document.querySelectorAll('input[type=checkbox]:checked')].map(cb => ({
+      medicationId: cb.dataset.id,
+      quantity: Number(document.querySelector(`[data-qty="${cb.dataset.id}"]`).value)
+    }));
+    if (!patientName) { errorEl.textContent = 'Please enter your name.'; return; }
+    if (items.length === 0) { errorEl.textContent = 'Please select at least one medication.'; return; }
+    if (items.some(i => !(i.quantity >= 1 && i.quantity <= 10))) { errorEl.textContent = 'Quantity must be between 1 and 10.'; return; }
+
+    const button = document.getElementById('submit');
+    button.disabled = true;
+    try {
+      const res = await fetch('/api/v1/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ patientName, items })
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Something went wrong');
+      const { id } = await res.json();
+      location.href = `/track.html?id=${id}`;
+    } catch (err) {
+      errorEl.textContent = err.message + ' Please try again or ask at the counter.';
+      button.disabled = false;
+    }
+  });
+
+  loadMedications();
+</script>
+</body>
+</html>

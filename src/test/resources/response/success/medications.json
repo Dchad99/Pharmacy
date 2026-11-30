@@ -1,0 +1,5 @@
+[
+  { "id": "amoxicillin", "name": "Amoxicillin 500 mg", "category": "Antibiotic", "inStock": true },
+  { "id": "atorvastatin", "name": "Atorvastatin 20 mg", "category": "Cholesterol", "inStock": true },
+  { "id": "ibuprofen", "name": "Ibuprofen 400 mg", "category": "Pain relief", "inStock": true }
+]

@@ -1,0 +1,113 @@
+:root {
+  --bg: #f5f7f6;
+  --card: #ffffff;
+  --text: #17211d;
+  --muted: #5b6b64;
+  --line: #dde5e1;
+  --brand: #0f7a5c;
+  --brand-soft: #e3f4ee;
+  --warn: #9a5b00;
+  --warn-soft: #fff3dc;
+  --danger: #a32d2d;
+  --danger-soft: #fdecec;
+  --radius: 14px;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.5;
+}
+
+main { max-width: 560px; margin: 0 auto; padding: 24px 16px 48px; }
+main.wide { max-width: 1200px; }
+
+h1 { font-size: 24px; margin: 0 0 4px; }
+h2 { font-size: 18px; margin: 0 0 12px; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 20px;
+  margin-top: 16px;
+}
+
+label { display: block; font-weight: 600; margin-bottom: 6px; }
+input[type=text], input[type=number] {
+  width: 100%; padding: 12px; font-size: 16px;
+  border: 1px solid var(--line); border-radius: 10px;
+}
+
+button {
+  font-size: 16px; padding: 12px 18px; border-radius: 10px;
+  border: 1px solid var(--brand); background: var(--brand); color: #fff; cursor: pointer;
+}
+button.secondary { background: #fff; color: var(--brand); }
+button.danger { background: #fff; color: var(--danger); border-color: var(--danger); }
+button:disabled { opacity: .5; cursor: default; }
+button.block { width: 100%; padding: 16px; font-size: 18px; }
+
+.error { color: var(--danger); margin-top: 8px; min-height: 1.5em; }
+
+/* check-in medication picker */
+.med { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.med:last-child { border-bottom: 0; }
+.med input[type=checkbox] { width: 22px; height: 22px; }
+.med .name { flex: 1; }
+.med input[type=number] { width: 72px; }
+.badge { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: var(--warn-soft); color: var(--warn); }
+
+/* patient tracker */
+.ticket-label { text-align: center; margin: 0; }
+.ticket { text-align: center; font-size: 64px; font-weight: 800; letter-spacing: 2px; margin: 0; }
+.steps { display: flex; gap: 6px; list-style: none; padding: 0; margin: 20px 0 8px; }
+.steps li { flex: 1; text-align: center; font-size: 12px; color: var(--muted); }
+.steps li::before {
+  content: ""; display: block; height: 8px; border-radius: 99px; background: var(--line); margin-bottom: 6px;
+}
+.steps li.done::before { background: var(--brand); }
+.steps li.current::before { background: var(--brand); animation: pulse 1.6s ease-in-out infinite; }
+.steps li.current { color: var(--text); font-weight: 600; }
+.steps.delayed li.current::before { background: #e0a030; }
+.steps.action li.current::before { background: var(--danger); animation: none; }
+
+@keyframes pulse { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .steps li.current::before { animation: none; } }
+
+.status { border-radius: var(--radius); padding: 20px; margin-top: 16px; background: var(--brand-soft); }
+.status h2 { font-size: 22px; margin: 0 0 6px; }
+.status p { margin: 0; font-size: 17px; }
+.status.READY { background: var(--brand); color: #fff; }
+.status.READY h2 { font-size: 30px; }
+.status.DELAYED { background: var(--warn-soft); }
+.status.ACTION_NEEDED { background: var(--danger-soft); }
+
+.conn { text-align: center; font-size: 13px; color: var(--muted); margin-top: 20px; }
+.conn .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--brand); margin-right: 6px; }
+.conn.offline .dot { background: #e0a030; }
+
+/* waiting-room board */
+.board { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.board h2 { font-size: 28px; }
+.tickets { display: flex; flex-wrap: wrap; gap: 12px; }
+.tickets span { font-size: 40px; font-weight: 800; padding: 8px 18px; border-radius: 12px; background: var(--line); }
+.ready .tickets span { background: var(--brand); color: #fff; }
+
+/* staff */
+.columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.order { border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-bottom: 10px; background: #fff; }
+.order.attention { border-color: var(--danger); background: var(--danger-soft); }
+.order .head { display: flex; justify-content: space-between; font-weight: 700; }
+.order ul { margin: 6px 0; padding-left: 18px; }
+.order .actions { display: flex; gap: 8px; margin-top: 8px; }
+.order .actions button { font-size: 14px; padding: 8px 12px; }
+table { width: 100%; border-collapse: collapse; }
+td, th { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+nav a { margin-right: 16px; color: var(--brand); }

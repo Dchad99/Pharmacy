@@ -25,6 +25,7 @@ Then open:
 | Patient tracking | opens automatically after check-in (`/track.html?id=…`) |
 | Waiting-room board | http://localhost:8080/board.html |
 | Pharmacist and packager work lists | http://localhost:8080/staff.html |
+| Swagger UI (REST API) | http://localhost:8080/swagger-ui.html |
 | RabbitMQ management | http://localhost:15672 (guest / guest) |
 
 A quick demo: check in on your phone (or in a second browser window), then open the staff page and click

@@ -43,3 +43,10 @@ management:
     web:
       exposure:
         include: health
+
+# Swagger UI, generated from the controllers: /swagger-ui.html (JSON at /v3/api-docs)
+springdoc:
+  paths-to-match: /api/**
+  swagger-ui:
+    operations-sorter: method
+    tags-sorter: alpha

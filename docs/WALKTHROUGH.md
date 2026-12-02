@@ -44,6 +44,8 @@ docker compose up --build
   | `inventory.release` | `order.rejected` | `InventoryListener.onOrderRejected` |
   | anonymous, per instance | `order.#` | `StatusUpdatesListener` → SSE to browsers |
   | `pharmacy.dead-letters` | DLX of all work queues | `order/handler/DeadLetterListener` |
+  | `<queue>.retry-5000ms` | `pharmacy.retry` (direct) | nobody: TTL, then back to `<queue>` (`DelayedRetryRecoverer`) |
+  | `pharmacy.parked` | — | nobody: dead letters that failed too, for a human |
 
 - **Choreography**: no orchestrator. Inventory only knows "stock reserved", and the pharmacist module
   decides that a reserved order needs review.
@@ -77,8 +79,12 @@ with the order instead.
 `messaging/Outbox.kt` (write) → `messaging/OutboxRelay.publishPending` (every 500 ms)
 
 - `select … where published_at is null order by id limit 100 for update skip locked`.
-- Publishes the batch and **waits for publisher confirms** (`waitForConfirmsOrDie`), and only then sets
-  `published_at`. If RabbitMQ is down, the transaction rolls back and the rows are retried next tick.
+- Publishes the batch, then checks the broker's answer **per message** (correlated publisher confirms +
+  `mandatory`), and sets `published_at` only on the messages that were acked and routed:
+  - **nack** (broker refused it) or **returned** (no queue bound for the key) → `attempts`, `last_error`,
+    retry with backoff (2 s, 4 s … 5 min); after `max-attempts` (10) the row is parked (`failed_at`) for a human;
+  - **no answer** (timeout, broker down) → row untouched, retried next tick, no attempt counted.
+  One bad event no longer blocks the ones behind it, and acked events are not re-sent because a neighbour failed.
 - Result: **at-least-once** delivery. Duplicates are possible by design, and every consumer handles them.
 
 ### Step 3 — Reserve stock: `inventory.reserve`
@@ -144,10 +150,12 @@ where id = :id and status = :expected      -- 0 rows = duplicate/stale → no ev
 | # | What goes wrong | How it's handled (code) | Patient / staff see | Proven by |
 |---|---|---|---|---|
 | F1 | Crash between DB write and publish | Transactional outbox (`Outbox`, `OutboxRelay`) | nothing; event goes out after restart | `ConsumersIT` *relay publishes pending events…*; `OutboxTransactionIT` (rollback leaves no event, commit stores both, `enqueue` outside a transaction fails); outbox rows asserted in `expected/*.yml` |
+| F1b | Broker refuses one event (nack) or no queue is bound for it | Per-message confirms + `mandatory`; refused row retried with backoff, parked after 10 attempts; the rest of the batch goes out | nothing; staff/ops see the parked row (`failed_at`, `last_error`) | `OutboxRelayIT` |
 | F2 | RabbitMQ down | Relay retries every 500 ms, rows stay pending; screens read DB | "Reconnecting…", status still correct | demo: `docker compose stop rabbitmq` / `start` |
 | F3 | Duplicate delivery | Row lock + conditional update; duplicate is acked | nothing | `ConsumersIT` *duplicate delivery reserves only once*, *stale event does not move…*; `OrderServiceTest` *stale or duplicate…* |
-| F4 | Consumer throws | Ack after commit; 3 attempts (1 s, 2 s) then DLX | nothing yet | config in `application.yml` |
+| F4 | Consumer throws | Ack after commit; `DelayedRetryRecoverer` moves the message to `<queue>.retry-5000ms` (TTL), it comes back by itself; 3 deliveries, then rejected → DLX. No thread sleeps | nothing yet | `DelayedRetryRecovererTest`, `RetryQueueIT` |
 | F5 | Retries exhausted | `DeadLetterListener` → `NEEDS_ATTENTION` + reason | Patient: "Taking a little longer… you don't need to do anything" (stays on its step). Staff: red card, Retry / Reject | `ConsumersIT` *message that failed all retries…*; `OrderControllerIT` *technical failure is shown as a calm delay…*; `PatientViewTest` |
+| F5b | DLQ listener fails too | Same delayed retries, then parked in `pharmacy.parked` (not dropped); the failing step is read from the `rejected` x-death entry, not from the retry waits | ops alert on parked depth | `DelayedRetryRecovererTest` *dead letter that keeps failing is parked*; `ConsumersIT` *dead letter that waited in retry queues…* |
 | F6 | Staff retries | `OrderService.retry` restores previous status → same routing key → same step runs again | order continues | `StaffControllerIT` *retry restores the previous status…*; `OrderServiceTest` *retry restores…* |
 | F7 | Two orders want the last box | `FOR UPDATE` on stock rows in id order, all-or-nothing | one proceeds, one "out of stock" | `PrescriptionFlowE2ETest` *two patients, one box left…* |
 | F8 | Out of stock | Nothing reserved, note names the medication | "come to the counter, alternative" | `ConsumersIT` *out of stock reserves nothing…*; E2E *out of stock reaches the patient…* |
@@ -216,5 +224,5 @@ without the variable → **Retry**.
 - **Why SSE and not WebSockets?** One-way updates, plain HTTP, built-in reconnect, no client library.
 - **Scaling?** Run more instances: competing consumers on durable queues; per-instance status queue
   fans updates out to each instance's browsers.
-- **What would you do next?** See README "What I'd do next" (auth, status history, delayed-retry queues,
-  metrics on outbox lag / DLQ depth, api/worker split).
+- **What would you do next?** See README "What I'd do next" (auth, status history,
+  metrics on outbox lag / DLQ and parked depth, api/worker split).

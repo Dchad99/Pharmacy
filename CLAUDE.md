@@ -49,9 +49,9 @@ Java 21 via Gradle toolchain. Kotlin 1.9.25 (kept below 2.0 so older IntelliJ ve
 - **Allowed transitions live in `OrderStatus.canTransitionTo`**. New status → update the enum, the
   `PatientViewMapper.describe` copy and `OrderStatusTest`.
 - **Consumers must be idempotent**: check/lock the current state, quietly ack duplicates and stale events.
-  Throw only for real failures (they are retried 3x and then dead-lettered → `NEEDS_ATTENTION`).
+  Throw only for real failures (they are retried 3x via a delayed retry queue, then dead-lettered → `NEEDS_ATTENTION`).
 - **Routing key = `order.<status lowercase>`**. A new step = a new durable queue in `RabbitTopology`
-  bound to the status that triggers it, with the dead-letter exchange set.
+  bound to the status that triggers it, with the dead-letter exchange set, and listed in `Queues.RETRYABLE`.
 - **Patients never see internals**: no status names, queue names or error text in `PatientViewResponse`.
   Board shows ticket numbers only; patient view shows the first name only.
 - **API**: every controller path starts with `ApiPaths.V1` (`/api/v1`). Breaking change → `/api/v2` alongside, never edit v1 in place.

@@ -148,6 +148,8 @@ with routing key `order.<status>`. Each backend step is a durable queue bound to
 | `inventory.release` | `order.rejected` | return reserved stock |
 | anonymous, one per instance | `order.#` | push fresh state to this instance's SSE clients |
 | `pharmacy.dead-letters` | DLX of all work queues | flag order `NEEDS_ATTENTION` |
+| `<queue>.retry-5000ms` | exchange `pharmacy.retry` | no consumer: holds a failed message for 5 s (TTL), then dead-letters it back to `<queue>` |
+| `pharmacy.parked` | — | no consumer: dead letters that could not be handled either, for a human |
 
 **Human steps.** The pharmacist and packager queues end in a *work list* (orders in that status, oldest
 first), not in a person holding an unacked message. A person clicks a button, the API changes the status,
@@ -166,10 +168,13 @@ from the database, so a broker problem delays progress but never shows wrong or 
 | What fails | What happens | Where it surfaces |
 |---|---|---|
 | App crashes between DB write and publish | **Transactional outbox**: the event is stored in the same transaction as the status change. A relay publishes it with publisher confirms and marks it sent only after the broker acks. | Nothing is lost; the event goes out after the restart. |
+| The broker refuses one event, or no queue is bound for it | The relay checks the broker's answer **per message** (correlated confirms + `mandatory`). Only that row is retried with backoff (2 s … 5 min) and parked (`failed_at`, `last_error`) after 10 attempts; the rest of the batch is published. | Nothing for the patient; logs: `Outbox event … refused` / `… parked`. |
 | RabbitMQ is down | Outbox rows pile up and the relay retries every 500 ms. Patient pages still load from the DB (the GET poll every 15 s). Staff can still click; the next automatic step runs when the broker is back. | Patient: "Reconnecting…"; logs: `Outbox publish failed, will retry`. |
 | Message delivered twice (at-least-once) | Every transition is a conditional `UPDATE … WHERE status = :expected`, and consumers lock the order row. A duplicate matches 0 rows and is acked. | Log line `ignoring duplicate/stale message`. |
-| A consumer throws (bug, DB hiccup) | Acked only after the listener's DB transaction commits. 3 attempts with backoff (1 s, 2 s), then dead-lettered. | — |
+| A consumer throws (bug, DB hiccup) | Acked only after the listener's DB transaction commits. The failed message is moved to a **retry queue** (TTL 5 s) and comes back by itself, so no consumer thread sleeps. 3 deliveries in total, then dead-lettered. | Logs: `failed (attempt 1 of 3), retry in 5000 ms`. |
 | Retries exhausted | DLQ listener moves the order to `NEEDS_ATTENTION` with the failing queue as the reason. | Staff: red card with **Retry** / **Reject**. Patient: "Taking a little longer… staff has been notified". |
+| The DLQ listener itself fails (e.g. DB down) | Same delayed retries; after the last one the message is **parked** in `pharmacy.parked` instead of being dropped. | Ops: depth of `pharmacy.parked` (alert on > 0); logs: `Dead letter … parked`. |
+| Outbox keeps growing | A daily job deletes events published more than 7 days ago, in chunks; pending and parked rows are kept. | — |
 | Staff clicks **Retry** | Order goes back to its previous status, which re-emits the same routing key, so exactly the failed step runs again. | — |
 | Two orders want the last box | Stock rows are locked `FOR UPDATE` in id order: all-or-nothing reservation, no deadlocks. | Second order: `OUT_OF_STOCK` with the item named. |
 | Rejection after reservation | `inventory.release` deletes the reservation rows and adds the stock back (idempotent). | Inventory table on the staff page. |
@@ -224,8 +229,7 @@ Each business module is split into `controller`, `dto`, `events`, `handler` (Rab
 
 - Authentication and roles for staff endpoints; audit log of who approved what.
 - Order history table (status timeline per order) and an estimated waiting time based on recent throughput.
-- Delayed-retry queues (TTL + DLX) instead of in-memory backoff, so retries don't hold a consumer thread.
 - Metrics and alerts on outbox lag, DLQ depth and orders stuck in `NEEDS_ATTENTION`.
 - Split `api` and `worker` into separate deployments (same code, two Spring profiles) so a consumer
   crash can't take the patient pages down.
-- Outbox cleanup job; ordering guarantees per order if the relay ever runs on several instances.
+- Ordering guarantees per order if the relay ever runs on several instances.

@@ -157,6 +157,25 @@ class ConsumersIT : IntegrationTestBase() {
     }
 
     @Test
+    @DataSet("datasets/medications.yml", "datasets/order-approved.yml")
+    @ExpectedDataSet("expected/needs-attention.yml")
+    fun `dead letter that waited in retry queues still names the step that failed`() {
+        // x-death is newest first: the dead letter's own retry wait, then the rejection, then the step's retry waits
+        val props = MessageProperties().apply {
+            contentType = MessageProperties.CONTENT_TYPE_JSON
+            setHeader(
+                "x-death",
+                listOf(
+                    mapOf("queue" to "pharmacy.dead-letters.retry-5000ms", "count" to 1L, "reason" to "expired"),
+                    mapOf("queue" to Queues.PACKAGING, "count" to 1L, "reason" to "rejected"),
+                    mapOf("queue" to "packaging.retry-5000ms", "count" to 2L, "reason" to "expired"),
+                ),
+            )
+        }
+        deadLetterListener.onDeadLetter(Message("""{"orderId":"$ORDER_ID","status":"APPROVED"}""".toByteArray(), props))
+    }
+
+    @Test
     @DataSet("datasets/medications.yml", "datasets/waiting-room.yml")
     fun `dead letter for an already collected order changes nothing`() {
         val dana = UUID.fromString("44444444-4444-4444-4444-444444444444")

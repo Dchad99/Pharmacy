@@ -11,21 +11,26 @@ spring:
     username: ${RABBIT_USER:guest}
     password: ${RABBIT_PASSWORD:guest}
     connection-timeout: 3s
-    # The outbox relay waits for broker confirms before marking events as published
-    publisher-confirm-type: simple
+    # The outbox relay waits for the broker's confirm of each message before marking it as published.
+    # correlated = one confirm per message (not one verdict for the whole batch)
+    publisher-confirm-type: correlated
+    # mandatory + returns: a message no queue is bound for comes back instead of being dropped silently
+    publisher-returns: true
+    template:
+      mandatory: true
     listener:
       simple:
         # AUTO = ack after the listener returns (i.e. after the DB transaction committed),
         # nack on exception. Never auto-ack on delivery.
         acknowledge-mode: auto
         prefetch: 10
-        # After the retries below are exhausted the message is rejected and dead-lettered
+        # A failed message is handed to DelayedRetryRecoverer right away (max-attempts 1 = no retry sleeping on the
+        # consumer thread). It goes to a retry queue with a TTL and comes back later; after pharmacy.messaging.max-attempts
+        # it is rejected and dead-lettered.
         default-requeue-rejected: false
         retry:
           enabled: true
-          max-attempts: 3
-          initial-interval: 1s
-          multiplier: 2
+          max-attempts: 1
   task:
     scheduling:
       pool:
@@ -35,6 +40,17 @@ pharmacy:
   outbox:
     relay-enabled: true
     poll-interval-ms: 500
+    # A refused event is retried with backoff (2 s, 4 s … 5 min) and parked (failed_at) after this many attempts
+    max-attempts: 10
+    confirm-timeout-ms: 5000
+    # Published events older than this are deleted daily (pending and parked rows are kept)
+    retention-days: 7
+    cleanup-cron: "0 30 3 * * *"
+  messaging:
+    # Deliveries per message in total (first try + retries) before it is dead-lettered
+    max-attempts: 3
+    # How long a failed message waits in its retry queue. Changing it creates new retry queues (the delay is in the name).
+    retry-delay-ms: 5000
   chaos:
     packaging-failure-rate: ${CHAOS_PACKAGING_FAILURE_RATE:0}
 

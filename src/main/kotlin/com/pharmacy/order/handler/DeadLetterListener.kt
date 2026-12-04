@@ -24,7 +24,11 @@ class DeadLetterListener(private val orders: OrderService, private val mapper: O
 
     @RabbitListener(queues = [Messaging.DEAD_LETTER_QUEUE])
     fun onDeadLetter(message: Message) {
-        val failedQueue = message.messageProperties.xDeathHeader?.firstOrNull()?.get("queue") ?: "unknown"
+        // x-death lists every hop, newest first. The failing step is where it was *rejected*;
+        // "expired" entries are just the waits in the retry queues.
+        val failedQueue = message.messageProperties.xDeathHeader
+            ?.firstOrNull { it["reason"]?.toString() == "rejected" }
+            ?.get("queue") ?: "unknown"
         val event = try {
             mapper.readValue(message.body, OrderEvent::class.java)
         } catch (e: Exception) {
